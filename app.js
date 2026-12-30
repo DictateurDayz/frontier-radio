@@ -111,6 +111,30 @@ async function tint(h) {
 
 /* ---------- Import ---------- */
 const TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm' }
+/* Lit un zip par morceaux, sans jamais le charger en entier. */
+async function unzip(file) {
+    const view = async (a, b) => new DataView(await file.slice(a, b).arrayBuffer())
+    const from = Math.max(0, file.size - 65557), tail = await view(from, file.size)
+    let e = tail.byteLength - 22
+    while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--
+    if (e < 0) throw new Error('zip illisible')
+    const total = tail.getUint16(e + 10, true), start = tail.getUint32(e + 16, true)
+    const dir = await view(start, start + tail.getUint32(e + 12, true)), out = []
+    for (let i = 0, o = 0; i < total; i++) {
+        if (dir.getUint32(o, true) !== 0x02014b50) throw new Error('zip illisible')
+        const method = dir.getUint16(o + 10, true), size = dir.getUint32(o + 20, true), n = dir.getUint16(o + 28, true), at = dir.getUint32(o + 42, true)
+        const full = new TextDecoder().decode(new Uint8Array(dir.buffer, o + 46, n)), name = full.split('/').pop()
+        o += 46 + n + dir.getUint16(o + 30, true) + dir.getUint16(o + 32, true)
+        if (!name || name.startsWith('.') || full.startsWith('__MACOSX')) continue
+        const body = async () => {
+            const h = await view(at, at + 30), a = at + 30 + h.getUint16(26, true) + h.getUint16(28, true), part = file.slice(a, a + size)
+            return method === 0 ? new Response(part) : new Response(part.stream().pipeThrough(new DecompressionStream('deflate-raw')))
+        }
+        out.push({ name, text: async () => (await body()).text(), arrayBuffer: async () => (await body()).arrayBuffer() })
+    }
+    return out
+}
+
 let importing = false
 async function importFiles(files) {
     if (importing || !files.length) return
@@ -118,6 +142,12 @@ async function importFiles(files) {
     navigator.storage?.persist?.().catch(() => {})
     const names = { ...lib.names }
     let added = 0, kept = 0, failed = 0, full = false, index = false
+    const all = []
+    for (const f of files) {
+        if (!/\.zip$/i.test(f.name)) { all.push(f); continue }
+        try { all.push(...await unzip(f)) } catch { failed++ }
+    }
+    files = all
     for (const f of files.filter(f => /\.json$/i.test(f.name))) {
         try {
             const j = JSON.parse(await f.text())
@@ -272,7 +302,7 @@ function collection() {
 const VIEWS = {
     setup() {
         if (isIos && !standalone && !skipInstall) return `<div class="setup"><img src="emblem.png" alt=""><h1>Installe Frontier Radio</h1><ol><li>Touche <b>Partager</b> dans Safari.</li><li>Choisis <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li><li>Ouvre l’appli depuis ta nouvelle icône pour y importer tes musiques.</li></ol><p>Les musiques importées ici, dans Safari, ne suivraient pas dans l’appli.</p><button class="link" data-a="skipinstall">Continuer quand même dans Safari</button></div>`
-        return `<div class="setup"><img src="emblem.png" alt=""><h1>Importe tes musiques</h1><ol><li>Touche <b>Choisir les fichiers</b>.</li><li>Ouvre le dossier <b>Musiques</b> copié sur ton iPhone.</li><li>Sélectionne tout, y compris <b>bibliotheque.json</b> (titres, pochettes et favoris).</li></ol><p>Tout reste sur ton iPhone. Tu peux aussi importer en plusieurs fois.</p><button class="btn" data-a="import">${icon('plus')}Choisir les fichiers</button></div>`
+        return `<div class="setup"><img src="emblem.png" alt=""><h1>Importe tes musiques</h1><ol><li>Touche <b>Choisir Musiques.zip</b>, puis <b>Choisir un fichier</b>.</li><li>Sélectionne <b>Musiques.zip</b>.</li></ol><p>Titres, pochettes et favoris s’importent d’un coup, et tout reste sur ton iPhone. Tu peux aussi choisir des fichiers audio un par un.</p><button class="btn" data-a="import">${icon('plus')}Choisir Musiques.zip</button></div>`
     },
     home() {
         const recent = pick(S.recent).slice(0, 12), albums = albumList(tracks.filter(t => t.shelf === 'Albums'))
@@ -468,7 +498,11 @@ addEventListener('resize', () => paintTime())
 
 /* ---------- Démarrage ---------- */
 ;(async () => {
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
+    if ('serviceWorker' in navigator) {
+        const had = !!navigator.serviceWorker.controller
+        navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !importing && !tracks.length) location.reload() })
+        navigator.serviceWorker.register('sw.js').catch(() => {})
+    }
     try {
         db = await open()
         lib = await get('meta', 'library') || lib
