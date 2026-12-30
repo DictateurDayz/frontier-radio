@@ -17,14 +17,18 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="app">
+<header id="bar" hidden></header>
 <main id="view"></main>
-<div id="dock" hidden>
-  <div id="mini" hidden></div>
-  <nav id="tabs"></nav>
-</div>
 <section id="player" aria-label="Lecteur" hidden></section>
+<footer id="dock" hidden>
+  <div id="now" hidden></div>
+  <div id="line"><b id="el">0:00</b><div id="dial" role="slider" tabindex="0" aria-label="Position dans le titre" aria-valuemin="0"><canvas></canvas></div><span id="du">0:00</span></div>
+  <div id="keys"></div>
+</footer>
 <div id="sheet" hidden></div>
 <div id="notice" role="status"></div>
+</div>
 <input id="picker" type="file" multiple hidden>
 <audio id="audio" preload="auto"></audio>
 <script src="app.js"></script>

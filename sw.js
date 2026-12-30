@@ -1,5 +1,5 @@
 // Changer ce numéro à chaque mise à jour de l'appli.
-const CACHE = 'frontier-radio-2'
+const CACHE = 'frontier-radio-3'
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'emblem.png', 'icon-180.png', 'icon-512.png',
     ...[400, 500, 600, 700].flatMap(w => [`bj-${w}.woff2`, `bj-ext-${w}.woff2`])]
 
