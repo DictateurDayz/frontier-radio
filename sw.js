@@ -1,6 +1,6 @@
 // Changer ce numéro à chaque mise à jour de l'appli.
-const CACHE = 'frontier-radio-3'
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'emblem.png', 'icon-180.png', 'icon-512.png',
+const CACHE = 'frontier-radio-4'
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'discord.js', 'manifest.webmanifest', 'emblem.png', 'icon-180.png', 'icon-512.png',
     ...[400, 500, 600, 700].flatMap(w => [`bj-${w}.woff2`, `bj-ext-${w}.woff2`])]
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())))

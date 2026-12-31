@@ -21,7 +21,7 @@ const P = {
     back: ['M15 5l-7 7 7 7'], down: ['M5 9l7 7 7-7'], plus: ['M12 5v14M5 12h14'], close: ['M6 6l12 12M18 6L6 18'],
     list: ['M4 6h16M4 12h16M4 18h10'], house: ['M12 3.200a1.200 1.200 0 0 0-.800.300l-8 7a1 1 0 0 0 .700 1.700H5V19a1.500 1.500 0 0 0 1.500 1.500H9.500V15h5v5.500h3A1.500 1.500 0 0 0 19 19v-6.800h1.100a1 1 0 0 0 .700-1.700l-8-7a1.200 1.200 0 0 0-.800-.300z', 1], disc: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'],
     search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5'], gear: ['M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4'],
-    pen: ['M4 20l1-4L16 5l3 3L8 19z'], trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'], wave: ['M5 10v4M10 6v12M15 9v6M20 5v14'],
+    pen: ['M4 20l1-4L16 5l3 3L8 19z'], trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'], wave: ['M5 10v4M10 6v12M15 9v6M20 5v14'], chat: ['M4 5h16v11H11l-5 4v-4H4z'],
 }
 const LOGO = '<svg class="logo f" viewBox="0 0 100 97.11" aria-hidden="true"><path d="M30.75 18.12C38.48 18.24 43.91 20.09 49.66 25.1C57.16 16.27 66.45 10.13 77.9 7.43C79.09 7.15 80.29 6.9 81.49 6.7C82.28 6.56 83.11 6.53 83.86 6.28C84.17 6.17 84.48 6.01 84.74 5.81C85.28 5.41 85.62 4.83 85.73 4.17C86.1 1.69 83.33 0.98 81.4 0.62C76.45 -0.3 71.25 -0.16 66.26 0.47C53.33 2.07 38.99 8 30.75 18.12z"/><path d="M8.31 44.17L52.83 44.17C52.66 42.11 52.42 40.03 51.81 38.04C49.64 30.88 43.44 24.84 35.61 23.24C24.53 20.98 13.04 26.94 9.47 37.1C8.67 39.37 8.41 41.76 8.31 44.17z"/><path d="M52.68 28.31C56.51 33.24 58.26 38.08 58.37 44.16L91.01 44.17C90.93 41.67 90.61 39.23 89.73 36.87C85.17 24.65 70.03 19.1 57.56 25.13C55.79 25.98 54.2 27.11 52.68 28.31z"/><path d="M0 48.24H100A50 48.87 0 0 1 0 48.24z"/></svg>'
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"${P[n][1] ? ' class="f"' : ''}><path d="${P[n][0]}"/></svg>`
@@ -262,8 +262,10 @@ audio.addEventListener('ended', () => { if (S.repeat === 'one') { audio.currentT
 audio.addEventListener('error', () => { if (audio.getAttribute('src') && !loading) broken() })
 audio.addEventListener('playing', () => { fails = 0; paint() })
 audio.addEventListener('pause', () => { if (!loading) { paint(); save() } })
-audio.addEventListener('timeupdate', () => paintTime())
-audio.addEventListener('loadedmetadata', () => paintTime())
+audio.addEventListener('timeupdate', () => { paintTime(); Discord.sync() })
+audio.addEventListener('loadedmetadata', () => { paintTime(); Discord.sync() })
+/* `null` à l’arrêt ; `undefined` entre deux titres, où il ne faut rien changer. */
+const onAir = () => loading || audio.ended ? undefined : !current || audio.paused || audio.error ? null : { title: current.title, artist: current.artist, album: current.album, elapsed: now(), duration: length() }
 
 const MS = navigator.mediaSession
 function media(t) {
@@ -383,7 +385,7 @@ function paint(full = false) {
     $('keys').innerHTML = `<div class="w"><div>${ib('shuffle', 'shuffle', 'Lecture aléatoire', S.shuffle ? 'on' : '')}${ib('prev', 'prev', 'Titre précédent', 'big').replace('>', off + '>')}</div><svg viewBox="0 0 26 22" preserveAspectRatio="none"><path d="${WING}"/></svg></div>
     <button class="key" data-a="toggle" aria-label="${playing ? 'Pause' : 'Lecture'}"><svg viewBox="38.15 0 65.9 22" preserveAspectRatio="none"><path d="M40.96 0h60.28a2.76 2.76 0 0 1 1.95 4.71L85.900 22H56.300L39.010 4.710A2.760 2.760 0 0 1 40.960 0z"/></svg>${icon(playing ? 'pause' : 'play')}</button>
     <div class="w"><svg viewBox="0 0 26 22" preserveAspectRatio="none"><path d="${WING2}"/></svg><div>${ib('next', 'next', 'Titre suivant', 'big').replace('>', off + '>')}${ib(S.repeat === 'one' ? 'one' : 'repeat', 'repeat', { off: 'Répéter la liste', all: 'Répéter ce titre', one: 'Ne plus répéter' }[S.repeat], S.repeat !== 'off' ? 'on' : '')}</div></div>`
-    measure(); paintTime()
+    measure(); paintTime(); Discord.sync()
 }
 const heart = () => ib(isFav(current.id) ? 'hearted' : 'heart', 'favnow', isFav(current.id) ? 'Retirer des favoris' : 'Ajouter aux favoris', isFav(current.id) ? 'on' : '')
 function paintPlayer(full) {
@@ -462,6 +464,15 @@ const newPlaylist = ids => ask('Nouvelle playlist', '', name => { S.playlists.pu
 const shrink = () => { $('player').hidden = true; paint() }
 const sourceName = () => view.name === 'collection' ? collection().title : view.name === 'search' ? 'Recherche' : view.name === 'home' ? 'Favoris' : 'Tous les titres'
 
+const codeField = '<p style="margin:16px 0 8px">Discord t’a donné un code ? Colle-le ici.</p><input class="field" id="code" placeholder="Code" aria-label="Code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><div class="acts"><button class="btn alt" data-a="dccode">Valider le code</button></div>'
+async function linked(result) {
+    const r = await result
+    if (!r) return
+    if (r.code) return sheet(`<b>Encore une étape</b><p>Copie ce code, puis ouvre Frontier Radio depuis ton écran d’accueil : Réglages, Afficher sur Discord, et colle-le.</p><input class="field" id="code" readonly aria-label="Code" value="${esc(r.code)}"><div class="acts"><button class="btn alt" data-a="shut">Fermer</button><button class="btn" data-a="dccopy">Copier</button></div>`)
+    if (r.error) return sheet(`<b>Discord n’est pas connecté</b><p>${esc(r.error)}</p><div class="acts"><button class="btn alt" data-a="shut">Fermer</button><button class="btn" data-a="discord">Réessayer</button></div>`)
+    closeSheet(); notice('Discord connecté')
+}
+
 const A = {
     home: () => go('home'), lib: () => go('library'), back, seg: d => { libTab = d.k; render() },
     fav: () => into('fav'), all: () => into('all'), album: d => into('album', d.k), artist: d => into('artist', d.k), playlist: d => into('playlist', d.k),
@@ -497,8 +508,16 @@ const A = {
     shut: closeSheet,
     settings: async () => {
         const e = await navigator.storage?.estimate?.().catch(() => null), p = await navigator.storage?.persisted?.().catch(() => false)
-        sheet(`<b>Réglages</b><p>${count(tracks.length)}${e?.usage ? `, environ ${Math.round(e.usage / 1e6)} Mo utilisés` : ''}. ${p ? 'Stockage protégé par iOS.' : 'iOS peut effacer ces musiques s’il manque de place : garde le dossier d’origine.'}</p>` + item('plus', 'Importer des musiques', 'import'))
+        sheet(`<b>Réglages</b><p>${count(tracks.length)}${e?.usage ? `, environ ${Math.round(e.usage / 1e6)} Mo utilisés` : ''}. ${p ? 'Stockage protégé par iOS.' : 'iOS peut effacer ces musiques s’il manque de place : garde le dossier d’origine.'}</p>` + item('plus', 'Importer des musiques', 'import') + item('chat', Discord.on ? 'Discord : activé' : 'Afficher sur Discord', 'discord'))
     },
+    discord: () => {
+        if (Discord.on) return sheet(`<b>Discord</b><p>${Discord.error ? `Discord refuse l’affichage : ${esc(Discord.error)}` : 'Ta musique s’affiche sur ton profil pendant la lecture.'}</p><div class="acts"><button class="btn alt" data-a="shut">Fermer</button><button class="btn bad" data-a="dcoff">Déconnecter</button></div>`)
+        sheet(`<b>Afficher sur Discord</b><p>Autorise Frontier Radio sur ton compte Discord : le titre en cours s’affichera sur ton profil, même PC éteint.</p><button class="btn" data-a="dcgo">Se connecter à Discord</button>${Discord.waiting() ? codeField : ''}`)
+    },
+    dcgo: async () => { try { const u = await Discord.connect(); A.discord(); location.href = u } catch { notice('Connexion à Discord impossible') } },
+    dccode: () => { const c = $('code').value; if (c.trim()) linked(Discord.finish(c).then(() => ({ ok: true }), e => ({ error: e.message }))) },
+    dcoff: () => { closeSheet(); Discord.disconnect(); notice('Discord déconnecté') },
+    dccopy: () => navigator.clipboard.writeText($('code').value).then(() => notice('Code copié'), () => $('code').select()),
     import: () => { closeSheet(); $('picker').click() },
     skipinstall: () => { skipInstall = true; render() },
 }
@@ -515,7 +534,7 @@ document.addEventListener('keydown', e => {
 })
 $('picker').addEventListener('change', e => { const f = [...e.target.files]; importFiles(f).finally(() => { e.target.value = '' }) })
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else paint() })
-addEventListener('pagehide', flush)
+addEventListener('pagehide', () => { flush(); Discord.leave() })
 addEventListener('resize', () => { measure(); paintTime() })
 document.fonts?.ready.then(() => paintTime())
 
@@ -541,4 +560,6 @@ document.fonts?.ready.then(() => paintTime())
     S.ids = S.ids.filter(x => byId.has(x)); S.base = S.base.filter(x => byId.has(x)); S.index = S.ids.indexOf(id)
     if (S.index >= 0) start(S.index, false, S.at)
     render()
+    await Discord.init({ store: { load: () => get('meta', 'discord'), save: v => put('meta', 'discord', v) }, playing: onAir, changed: notice }).catch(() => {})
+    linked(Discord.comeBack())
 })()
